@@ -1,6 +1,7 @@
 import { addPhotoToPerson, getRoom, updatePerson } from '../../../../utils/roomStore'
 import { saveUpload } from '../../../../utils/uploads'
 import { broadcastRoomUpdate } from '../../../../utils/notify'
+import { parseCustomFields } from '../../../../utils/customFields'
 
 export default defineEventHandler(async (event) => {
   const code = getRouterParam(event, 'code')!
@@ -31,10 +32,9 @@ export default defineEventHandler(async (event) => {
     patch.age = age !== undefined && !Number.isNaN(age) ? age : undefined
   }
   if ('location' in fields) patch.location = fields.location
+  if ('education' in fields) patch.education = fields.education
   if ('description' in fields) patch.description = fields.description
-  if ('lookingFor' in fields) patch.lookingFor = fields.lookingFor
-  if ('funFact' in fields) patch.funFact = fields.funFact
-  if ('joke' in fields) patch.joke = fields.joke
+  if ('customFields' in fields) patch.customFields = parseCustomFields(fields.customFields)
 
   const person = updatePerson(code, personId, patch)
 

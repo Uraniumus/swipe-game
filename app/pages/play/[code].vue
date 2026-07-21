@@ -1,13 +1,32 @@
 <script setup lang="ts">
 const route = useRoute()
 const code = (route.params.code as string).toUpperCase()
+const { t } = useT()
 
 const name = ref('')
 const started = ref(false)
 
-const { room, playerId, connect, swipe } = useRoomSocket()
+const { room, playerId, connect, swipe, rename } = useRoomSocket()
 
 const myVotes = ref<Record<string, 'like' | 'dislike'>>({})
+
+const myName = computed(() => room.value?.players.find((p) => p.id === playerId.value)?.name ?? name.value)
+const renaming = ref(false)
+const renameValue = ref('')
+function startRename() {
+  renameValue.value = myName.value
+  renaming.value = true
+}
+function cancelRename() {
+  renaming.value = false
+}
+function confirmRename() {
+  const trimmed = renameValue.value.trim()
+  if (!trimmed) return
+  rename(trimmed)
+  name.value = trimmed
+  renaming.value = false
+}
 
 onMounted(() => {
   const storedId = sessionStorage.getItem(`playerId:${code}`)
@@ -94,30 +113,49 @@ watch(
 <template>
   <div class="page-shell narrow">
     <div v-if="!started" class="join-screen">
-      <div class="brand-mark">💘<br>Свайп-вечеринка<small>подключение к комнате</small></div>
-      <div class="field"><label>Код комнаты</label><div class="input code">{{ code }}</div></div>
+      <div class="brand-mark">💘<br>{{ t('player.brand') }}<small>{{ t('player.brandSub') }}</small></div>
+      <div class="field"><label>{{ t('player.roomCode') }}</label><div class="input code">{{ code }}</div></div>
       <div class="field">
-        <label>Твоё имя</label>
-        <input class="input" v-model="name" placeholder="Соня" maxlength="40" @keyup.enter="join" />
+        <label>{{ t('player.yourName') }}</label>
+        <input class="input" v-model="name" :placeholder="t('player.namePlaceholder')" maxlength="40" @keyup.enter="join" />
       </div>
-      <button class="btn primary join-btn" @click="join">Войти →</button>
+      <button class="btn primary join-btn" @click="join">{{ t('player.joinButton') }}</button>
     </div>
 
-    <div v-else-if="!room" class="loading">Подключаюсь…</div>
+    <div v-else-if="!room" class="loading">{{ t('player.connecting') }}</div>
 
     <div v-else-if="room.status === 'lobby'" class="wait-screen">
       <div class="pulse-dot"></div>
-      <div class="msg">Ты в комнате {{ code }}</div>
-      <div class="sub">ждём, пока ведущая начнёт игру</div>
+      <div class="msg">{{ t('player.waitingTitle', { code }) }}</div>
+      <div class="sub">{{ t('player.waitingSub') }}</div>
+
+      <div v-if="!renaming" class="my-name-row">
+        <span class="my-name">{{ myName }}</span>
+        <button type="button" class="rename-btn" :title="t('player.renameTitle')" @click="startRename">✎</button>
+      </div>
+      <div v-else class="rename-row">
+        <input
+          class="input"
+          v-model="renameValue"
+          :placeholder="t('player.renamePlaceholder')"
+          maxlength="40"
+          autofocus
+          @keyup.enter="confirmRename"
+          @keyup.escape="cancelRename"
+        />
+        <button type="button" class="btn primary small" @click="confirmRename">{{ t('common.save') }}</button>
+        <button type="button" class="btn subtle small" @click="cancelRename">{{ t('common.cancel') }}</button>
+      </div>
+
       <div class="chip-list center">
         <div v-for="p in room.players" :key="p.id" class="chip" :class="{ me: p.id === playerId }">
-          {{ p.name }}{{ p.id === playerId ? ' (ты)' : '' }}
+          {{ p.name }}{{ p.id === playerId ? ' ' + t('player.you') : '' }}
         </div>
       </div>
     </div>
 
     <div v-else-if="room.status === 'playing' && room.currentRound" class="swipe-screen">
-      <div class="rnd">Карточка {{ room.currentRound.index + 1 }} из {{ room.totalRounds }}</div>
+      <div class="rnd">{{ t('player.cardProgress', { current: room.currentRound.index + 1, total: room.totalRounds }) }}</div>
       <PersonCard
         :person="room.currentRound.person"
         :photos="room.currentRound.photos"
@@ -138,16 +176,17 @@ watch(
       </PersonCard>
       <div class="actions">
         <button class="fab dislike" :disabled="hasVotedCurrent" @click="completeSwipe('dislike')">✕</button>
-        <div class="hint">← влево / вправо →</div>
+        <div class="hint">{{ t('player.swipeHint') }}</div>
         <button class="fab like" :disabled="hasVotedCurrent" @click="completeSwipe('like')">❤</button>
       </div>
       <div v-if="hasVotedCurrent" class="voted-note">
-        Твой голос: {{ myVotes[room.currentRound.personId] === 'like' ? '❤️ лайк' : '💔 дизлайк' }} — ждём остальных
+        {{ myVotes[room.currentRound.personId] === 'like' ? t('player.votedLike') : t('player.votedDislike') }}
+        {{ t('player.votedWaiting') }}
       </div>
     </div>
 
     <div v-else-if="room.status === 'finished'" class="results-wrap">
-      <h1>Итоги вечера</h1>
+      <h1>{{ t('player.resultsTitle') }}</h1>
       <ResultsBoard :entries="room.leaderboard ?? []" />
     </div>
   </div>
@@ -193,6 +232,22 @@ watch(
 .wait-screen .msg { font-family: var(--font-display); font-weight: 800; font-size: 18px; }
 .wait-screen .sub { font-family: var(--font-mono); font-size: 12px; color: var(--ink-faint); margin-top: -12px; }
 .chip-list.center { justify-content: center; }
+
+.my-name-row { display: flex; align-items: center; gap: 8px; }
+.my-name { font-family: var(--font-display); font-weight: 700; font-size: 15px; }
+.rename-btn {
+  width: 24px; height: 24px;
+  border-radius: 8px;
+  background: #ffffff0f;
+  border: 1px solid var(--stroke);
+  color: var(--ink-faint);
+  font-size: 11px;
+  display: grid;
+  place-items: center;
+}
+.rename-row { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 320px; }
+.rename-row .input { flex: 1; }
+.btn.small { padding: 8px 12px; font-size: 11.5px; flex: 0 0 auto; }
 
 .swipe-screen { display: flex; flex-direction: column; gap: 14px; }
 .swipe-screen .rnd { font-family: var(--font-mono); font-size: 11px; color: var(--ink-faint); text-align: center; letter-spacing: .06em; }

@@ -6,15 +6,20 @@ export interface PhotoDTO {
   url: string
 }
 
+export interface CustomFieldDTO {
+  id: string
+  label: string
+  value: string
+}
+
 export interface PersonDTO {
   id: string
   name: string
   age?: number
   location?: string
+  education?: string
   description?: string
-  lookingFor?: string
-  funFact?: string
-  joke?: string
+  customFields: CustomFieldDTO[]
   photos: PhotoDTO[]
 }
 
@@ -58,6 +63,7 @@ export interface PublicRoomDTO {
 export type ClientMessage =
   | { type: 'join'; code: string; role: 'host' | 'player'; name?: string; playerId?: string }
   | { type: 'swipe'; personId: string; direction: SwipeDirection }
+  | { type: 'rename'; name: string }
 
 export type ServerMessage =
   | { type: 'joined'; playerId: string; room: PublicRoomDTO }

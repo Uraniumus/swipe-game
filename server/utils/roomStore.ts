@@ -1,5 +1,6 @@
 import type {
   CurrentRoundDTO,
+  CustomFieldDTO,
   LeaderboardEntryDTO,
   PersonDTO,
   PublicRoomDTO,
@@ -12,10 +13,9 @@ interface PersonInternal {
   name: string
   age?: number
   location?: string
+  education?: string
   description?: string
-  lookingFor?: string
-  funFact?: string
-  joke?: string
+  customFields: CustomFieldDTO[]
   photoIds: string[]
 }
 
@@ -53,10 +53,9 @@ interface PersonPatch {
   name?: string
   age?: number
   location?: string
+  education?: string
   description?: string
-  lookingFor?: string
-  funFact?: string
-  joke?: string
+  customFields?: CustomFieldDTO[]
 }
 
 const rooms = new Map<string, RoomInternal>()
@@ -92,6 +91,25 @@ export function getRoom(code: string): RoomInternal | undefined {
   return rooms.get(code.toUpperCase())
 }
 
+// Removes a person from the live round queue (used when they're deleted, or
+// their last photo is removed, while a game is already in progress) and keeps
+// currentIndex pointing at the right round afterwards.
+function removeFromRoundOrder(room: RoomInternal, personId: string) {
+  const idx = room.roundOrder.indexOf(personId)
+  if (idx === -1) return
+  room.roundOrder.splice(idx, 1)
+  if (idx < room.currentIndex) {
+    room.currentIndex -= 1
+  } else if (idx === room.currentIndex) {
+    // The round that was on screen just vanished — restart the slide timer
+    // for whoever is now at this index, or finish the game if that was last.
+    room.roundStartedAt = Date.now()
+    if (room.status === 'playing' && room.currentIndex >= room.roundOrder.length) {
+      room.status = 'finished'
+    }
+  }
+}
+
 export function addPerson(
   code: string,
   data: PersonPatch & { name: string },
@@ -104,16 +122,20 @@ export function addPerson(
     name: data.name,
     age: data.age,
     location: data.location,
+    education: data.education,
     description: data.description,
-    lookingFor: data.lookingFor,
-    funFact: data.funFact,
-    joke: data.joke,
+    customFields: data.customFields ?? [],
     photoIds: [],
   }
   room.people.set(person.id, person)
   for (const photo of photos) {
     room.photos.set(photo.id, { id: photo.id, personId: person.id, url: photo.url })
     person.photoIds.push(photo.id)
+  }
+  // Adding someone new mid-game queues them up right away instead of making
+  // the host restart the round to include a latecomer.
+  if (room.status === 'playing' && person.photoIds.length > 0) {
+    room.roundOrder.push(person.id)
   }
   return person
 }
@@ -122,8 +144,12 @@ export function addPhotoToPerson(code: string, personId: string, photoId: string
   const room = getRoom(code)
   const person = room?.people.get(personId)
   if (!room || !person) return
+  const hadNoPhotosBefore = person.photoIds.length === 0
   room.photos.set(photoId, { id: photoId, personId, url })
   person.photoIds.push(photoId)
+  if (room.status === 'playing' && hadNoPhotosBefore && !room.roundOrder.includes(personId)) {
+    room.roundOrder.push(personId)
+  }
 }
 
 export function updatePerson(code: string, personId: string, patch: PersonPatch): PersonInternal | undefined {
@@ -133,10 +159,9 @@ export function updatePerson(code: string, personId: string, patch: PersonPatch)
   if (patch.name) person.name = patch.name
   if ('age' in patch) person.age = patch.age
   if ('location' in patch) person.location = patch.location || undefined
+  if ('education' in patch) person.education = patch.education || undefined
   if ('description' in patch) person.description = patch.description || undefined
-  if ('lookingFor' in patch) person.lookingFor = patch.lookingFor || undefined
-  if ('funFact' in patch) person.funFact = patch.funFact || undefined
-  if ('joke' in patch) person.joke = patch.joke || undefined
+  if ('customFields' in patch) person.customFields = patch.customFields ?? []
   return person
 }
 
@@ -152,6 +177,7 @@ export function removePerson(code: string, personId: string): { removedPhotoUrls
     room.photos.delete(photoId)
   }
   room.people.delete(personId)
+  removeFromRoundOrder(room, personId)
   return { removedPhotoUrls }
 }
 
@@ -162,6 +188,7 @@ export function removePhoto(code: string, personId: string, photoId: string): { 
   if (!room || !person || !photo || photo.personId !== personId) return {}
   person.photoIds = person.photoIds.filter((id) => id !== photoId)
   room.photos.delete(photoId)
+  if (person.photoIds.length === 0) removeFromRoundOrder(room, personId)
   return { removedUrl: photo.url }
 }
 
@@ -184,6 +211,15 @@ export function disconnectPlayer(code: string, playerId: string) {
   const room = getRoom(code)
   const player = room?.players.get(playerId)
   if (player) player.connected = false
+}
+
+export function renamePlayer(code: string, playerId: string, name: string): PlayerInternal | undefined {
+  const room = getRoom(code)
+  const player = room?.players.get(playerId)
+  if (!player) return undefined
+  const trimmed = name.trim().slice(0, 40)
+  if (trimmed) player.name = trimmed
+  return player
 }
 
 function peopleWithPhotos(room: RoomInternal): string[] {
@@ -265,10 +301,9 @@ function personToDTO(person: PersonInternal, room: RoomInternal): PersonDTO {
     name: person.name,
     age: person.age,
     location: person.location,
+    education: person.education,
     description: person.description,
-    lookingFor: person.lookingFor,
-    funFact: person.funFact,
-    joke: person.joke,
+    customFields: person.customFields,
     photos: person.photoIds.map((id) => {
       const photo = room.photos.get(id)!
       return { id: photo.id, url: photo.url }
@@ -302,10 +337,9 @@ export function toPublicRoom(code: string): PublicRoomDTO | undefined {
         name: person.name,
         age: person.age,
         location: person.location,
+        education: person.education,
         description: person.description,
-        lookingFor: person.lookingFor,
-        funFact: person.funFact,
-        joke: person.joke,
+        customFields: person.customFields,
       },
     }
     votedCount = room.votes.filter((v) => v.personId === personId).length

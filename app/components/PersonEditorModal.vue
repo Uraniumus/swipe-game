@@ -7,14 +7,34 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ close: []; saved: []; deleted: [] }>()
+const { t } = useT()
+
+let fieldIdSeq = 0
+function nextFieldId() {
+  fieldIdSeq += 1
+  return `f${fieldIdSeq}`
+}
 
 const name = ref(props.person?.name ?? '')
 const age = ref(props.person?.age?.toString() ?? '')
 const location = ref(props.person?.location ?? '')
+const education = ref(props.person?.education ?? '')
 const description = ref(props.person?.description ?? '')
-const lookingFor = ref(props.person?.lookingFor ?? '')
-const funFact = ref(props.person?.funFact ?? '')
-const joke = ref(props.person?.joke ?? '')
+const customFields = ref(
+  (props.person?.customFields ?? []).map((f) => ({ key: nextFieldId(), label: f.label, value: f.value })),
+)
+
+function addCustomField() {
+  customFields.value.push({ key: nextFieldId(), label: '', value: '' })
+}
+function removeCustomField(key: string) {
+  customFields.value = customFields.value.filter((f) => f.key !== key)
+}
+
+// Newly picked photos go through a crop step before they're attached, so
+// nothing lands on the person until the host has confirmed the framing.
+const cropQueue = ref<File[]>([])
+const fileToCrop = computed(() => cropQueue.value[0] ?? null)
 
 const newPhotos = ref<File[]>([])
 const newPhotoUrls = computed(() => newPhotos.value.map((f) => URL.createObjectURL(f)))
@@ -34,19 +54,23 @@ async function deletePhoto(photoId: string) {
     await $fetch(`/api/rooms/${props.code}/people/${props.person.id}/photos/${photoId}`, { method: 'DELETE' })
   } catch {
     existingPhotos.value = prev
-    errorMessage.value = 'Не получилось удалить фото'
+    errorMessage.value = t('editor.errors.deletePhoto')
   }
+}
+
+function removeNewPhoto(index: number) {
+  newPhotos.value = newPhotos.value.filter((_, i) => i !== index)
 }
 
 async function deletePerson() {
   if (!props.person) return
-  if (!confirm(`Удалить ${props.person.name} и все его фото?`)) return
+  if (!confirm(t('editor.confirmDeletePerson', { name: props.person.name }))) return
   deleting.value = true
   try {
     await $fetch(`/api/rooms/${props.code}/people/${props.person.id}`, { method: 'DELETE' })
     emit('deleted')
   } catch {
-    errorMessage.value = 'Не получилось удалить'
+    errorMessage.value = t('editor.errors.deletePerson')
   } finally {
     deleting.value = false
   }
@@ -54,13 +78,28 @@ async function deletePerson() {
 
 function onFilesSelected(e: Event) {
   const input = e.target as HTMLInputElement
-  if (input.files) newPhotos.value.push(...Array.from(input.files))
+  if (input.files) cropQueue.value.push(...Array.from(input.files))
   input.value = ''
+}
+
+function onCropConfirmed(blob: Blob) {
+  const original = cropQueue.value[0]
+  cropQueue.value = cropQueue.value.slice(1)
+  if (!original) return
+  newPhotos.value.push(new File([blob], original.name, { type: blob.type || original.type }))
+}
+function onCropSkipped() {
+  const original = cropQueue.value[0]
+  cropQueue.value = cropQueue.value.slice(1)
+  if (original) newPhotos.value.push(original)
+}
+function onCropCancelled() {
+  cropQueue.value = cropQueue.value.slice(1)
 }
 
 async function save() {
   if (!name.value.trim()) {
-    errorMessage.value = 'Укажи имя'
+    errorMessage.value = t('editor.errors.nameRequired')
     return
   }
   saving.value = true
@@ -70,10 +109,12 @@ async function save() {
     form.append('name', name.value.trim())
     form.append('age', age.value)
     form.append('location', location.value)
+    form.append('education', education.value)
     form.append('description', description.value)
-    form.append('lookingFor', lookingFor.value)
-    form.append('funFact', funFact.value)
-    form.append('joke', joke.value)
+    form.append(
+      'customFields',
+      JSON.stringify(customFields.value.map((f) => ({ label: f.label.trim(), value: f.value.trim() }))),
+    )
     for (const file of newPhotos.value) form.append('photo', file)
 
     if (props.person) {
@@ -82,8 +123,10 @@ async function save() {
       await $fetch(`/api/rooms/${props.code}/people`, { method: 'POST', body: form })
     }
     emit('saved')
-  } catch (e) {
-    errorMessage.value = (e as { data?: { message?: string } })?.data?.message ?? 'Не получилось сохранить'
+  } catch {
+    // The API's error text is only ever in Russian (an internal admin
+    // message), so don't surface it directly — it would leak past i18n.
+    errorMessage.value = t('editor.errors.save')
   } finally {
     saving.value = false
   }
@@ -94,16 +137,19 @@ async function save() {
   <div class="modal-backdrop" @click.self="emit('close')">
     <div class="modal">
       <div class="modal-head">
-        <h3>{{ person ? `Анкета: ${person.name}` : 'Новый человек' }}</h3>
+        <h3>{{ person ? t('editor.titleEdit', { name: person.name }) : t('editor.titleNew') }}</h3>
         <button class="modal-close" @click="emit('close')">✕</button>
       </div>
       <div class="modal-body">
         <div class="thumb-row">
           <div v-for="p in existingPhotos" :key="p.id" class="thumb removable">
-            <img :src="p.url" :alt="name" />
-            <button type="button" class="thumb-del" title="Удалить фото" @click="deletePhoto(p.id)">✕</button>
+            <div class="thumb-img"><img :src="p.url" :alt="name" /></div>
+            <button type="button" class="thumb-del" :title="t('editor.deletePhoto')" @click="deletePhoto(p.id)">✕</button>
           </div>
-          <div v-for="(url, i) in newPhotoUrls" :key="i" class="thumb"><img :src="url" :alt="name" /></div>
+          <div v-for="(url, i) in newPhotoUrls" :key="i" class="thumb removable">
+            <div class="thumb-img"><img :src="url" :alt="name" /></div>
+            <button type="button" class="thumb-del" :title="t('editor.deletePhoto')" @click="removeNewPhoto(i)">✕</button>
+          </div>
           <label class="thumb add">
             +
             <input type="file" accept="image/*" multiple class="hidden-input" @change="onFilesSelected" />
@@ -111,30 +157,45 @@ async function save() {
         </div>
 
         <div class="field-row">
-          <div class="field"><label>Имя</label><input class="input" v-model="name" placeholder="Пётр" /></div>
-          <div class="field age-field"><label>Возраст</label><input class="input" v-model="age" inputmode="numeric" placeholder="24" /></div>
+          <div class="field"><label>{{ t('editor.name') }}</label><input class="input" v-model="name" :placeholder="t('editor.namePlaceholder')" /></div>
+          <div class="field age-field"><label>{{ t('editor.age') }}</label><input class="input" v-model="age" inputmode="numeric" placeholder="24" /></div>
         </div>
-        <div class="field"><label>Локация</label><input class="input" v-model="location" placeholder="Москва" /></div>
-        <div class="field"><label>Описание</label><textarea class="input" v-model="description" rows="3" /></div>
+        <div class="field"><label>{{ t('editor.location') }}</label><input class="input" v-model="location" /></div>
+        <div class="field"><label>{{ t('editor.education') }}</label><input class="input" v-model="education" /></div>
+        <div class="field"><label>{{ t('editor.description') }}</label><textarea class="input" v-model="description" rows="3" /></div>
 
-        <div class="modal-section-lbl">Дополнительно <span class="opt">необязательно, скрыто если пусто</span></div>
-        <div class="field"><label>Ищу</label><input class="input" v-model="lookingFor" /></div>
-        <div class="field"><label>Факт обо мне</label><input class="input" v-model="funFact" /></div>
-        <div class="field"><label>Анекдот</label><textarea class="input" v-model="joke" rows="2" /></div>
+        <div class="modal-section-lbl">
+          {{ t('editor.customFields') }}
+          <span class="opt">{{ t('editor.customFieldsHint') }}</span>
+        </div>
+        <div v-for="f in customFields" :key="f.key" class="custom-field-row">
+          <input class="input" v-model="f.label" :placeholder="t('editor.fieldLabelPlaceholder')" />
+          <input class="input" v-model="f.value" :placeholder="t('editor.fieldValuePlaceholder')" />
+          <button type="button" class="cf-del" :title="t('common.delete')" @click="removeCustomField(f.key)">✕</button>
+        </div>
+        <button type="button" class="btn ghost add-field-btn" @click="addCustomField">+ {{ t('editor.addField') }}</button>
 
         <p v-if="errorMessage" class="error">{{ errorMessage }}</p>
       </div>
       <div class="modal-foot">
         <button v-if="person" class="btn danger" :disabled="deleting" @click="deletePerson">
-          {{ deleting ? 'Удаляю…' : 'Удалить человека' }}
+          {{ deleting ? t('editor.deletingPerson') : t('editor.deletePerson') }}
         </button>
         <div class="modal-foot-right">
-          <button class="btn subtle" @click="emit('close')">Отмена</button>
-          <button class="btn primary" :disabled="saving" @click="save">{{ saving ? 'Сохраняю…' : 'Сохранить' }}</button>
+          <button class="btn subtle" @click="emit('close')">{{ t('common.cancel') }}</button>
+          <button class="btn primary" :disabled="saving" @click="save">{{ saving ? t('common.saving') : t('common.save') }}</button>
         </div>
       </div>
     </div>
   </div>
+
+  <PhotoCropper
+    v-if="fileToCrop"
+    :file="fileToCrop"
+    @confirm="onCropConfirmed"
+    @skip="onCropSkipped"
+    @cancel="onCropCancelled"
+  />
 </template>
 
 <style scoped>
@@ -212,7 +273,16 @@ async function save() {
 .btn.danger { background: transparent; border: 1px solid #ff5d8f55; color: var(--like); }
 .error { color: var(--like); font-size: 12.5px; font-family: var(--font-mono); margin: 0; }
 
-.thumb.removable { position: relative; }
+/* thumbnails: the delete button must sit OUTSIDE the clipped/rounded image
+   box, otherwise the image's own overflow:hidden clips the button away. */
+.thumb.removable { overflow: visible; background: none; }
+.thumb-img {
+  width: 100%; height: 100%;
+  border-radius: 9px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #6a3ea1, #2c2350);
+}
+.thumb-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .thumb-del {
   position: absolute;
   top: -6px; right: -6px;
@@ -225,5 +295,20 @@ async function save() {
   line-height: 1;
   display: grid;
   place-items: center;
+  z-index: 2;
 }
+
+.custom-field-row { display: flex; gap: 8px; align-items: center; }
+.custom-field-row .input:first-child { flex: 0 0 38%; }
+.custom-field-row .input:last-child { flex: 1; }
+.cf-del {
+  flex: 0 0 auto;
+  width: 26px; height: 26px;
+  border-radius: 8px;
+  background: #ffffff0f;
+  border: 1px solid var(--stroke);
+  color: var(--ink-faint);
+  font-size: 11px;
+}
+.add-field-btn { align-self: flex-start; }
 </style>

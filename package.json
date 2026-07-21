@@ -1,5 +1,5 @@
 {
-  "name": "book-twitter",
+  "name": "book-tinder",
   "type": "module",
   "private": true,
   "scripts": {
@@ -11,11 +11,14 @@
   },
   "dependencies": {
     "nuxt": "^4.4.8",
+    "qrcode": "^1.5.4",
     "vue": "^3.5.39",
+    "vue-advanced-cropper": "^2.8.9",
     "vue-router": "^5.1.0"
   },
   "devDependencies": {
     "@types/node": "^26.1.1",
+    "@types/qrcode": "^1.5.6",
     "typescript": "^5.9.3",
     "vue-tsc": "^3.3.7"
   }

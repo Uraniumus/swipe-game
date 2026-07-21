@@ -1,6 +1,7 @@
 import { addPerson, getRoom } from '../../../utils/roomStore'
 import { saveUpload } from '../../../utils/uploads'
 import { broadcastRoomUpdate } from '../../../utils/notify'
+import { parseCustomFields } from '../../../utils/customFields'
 
 export default defineEventHandler(async (event) => {
   const code = getRouterParam(event, 'code')!
@@ -31,10 +32,9 @@ export default defineEventHandler(async (event) => {
       name,
       age: age && !Number.isNaN(age) ? age : undefined,
       location: fields.location || undefined,
+      education: fields.education || undefined,
       description: fields.description || undefined,
-      lookingFor: fields.lookingFor || undefined,
-      funFact: fields.funFact || undefined,
-      joke: fields.joke || undefined,
+      customFields: parseCustomFields(fields.customFields),
     },
     photos,
   )

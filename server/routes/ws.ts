@@ -1,5 +1,5 @@
 import type { ClientMessage, ServerMessage } from '#shared/types'
-import { addPlayer, castVote, disconnectPlayer, getRoom, reconnectPlayer, toPublicRoom } from '../utils/roomStore'
+import { addPlayer, castVote, disconnectPlayer, getRoom, reconnectPlayer, renamePlayer, toPublicRoom } from '../utils/roomStore'
 import { broadcast, getPeerMeta, registerPeer, setPeerMeta, unregisterPeer } from '../utils/wsRegistry'
 
 export default defineWebSocketHandler({
@@ -44,6 +44,15 @@ export default defineWebSocketHandler({
       const result = castVote(meta.code, meta.playerId, data.personId, data.direction)
       if (!result.ok) return
       broadcast(meta.code, { type: 'reaction', direction: data.direction })
+      broadcast(meta.code, { type: 'room:update', room: toPublicRoom(meta.code)! })
+      return
+    }
+
+    if (data.type === 'rename') {
+      const meta = getPeerMeta(peer)
+      if (!meta || meta.role !== 'player' || !meta.playerId) return
+      const player = renamePlayer(meta.code, meta.playerId, data.name)
+      if (!player) return
       broadcast(meta.code, { type: 'room:update', room: toPublicRoom(meta.code)! })
     }
   },

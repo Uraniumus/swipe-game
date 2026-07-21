@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { t } = useT()
 const joinCode = ref('')
 
 function goJoin() {
@@ -10,52 +11,69 @@ function goJoin() {
 <template>
   <div class="page-shell landing">
     <header class="page">
-      <div class="eyebrow">свайп-вечеринка</div>
-      <h1>Кого залайкают, а кого захейтят?</h1>
-      <p class="page-sub">
-        Собери людей и фото, запусти игру на общем экране — друзья подключаются с телефонов по коду и свайпают
-        карточки. В конце — таблица с самым залайканным и самым захейченным.
-      </p>
+      <div class="eyebrow">{{ t('landing.eyebrow') }}</div>
+      <h1>{{ t('landing.title') }}</h1>
+      <p class="page-sub">{{ t('landing.subtitle') }}</p>
     </header>
 
-    <div class="cards">
-      <NuxtLink to="/host" class="option-card">
-        <div class="opt-title">Я ведущая</div>
-        <div class="opt-sub">Настроить игру и показать её на общем экране</div>
-        <div class="opt-cta">Создать игру →</div>
-      </NuxtLink>
-
-      <div class="option-card">
-        <div class="opt-title">Я игрок</div>
-        <div class="opt-sub">Есть код комнаты от ведущей</div>
-        <div class="field">
-          <input class="input code" v-model="joinCode" placeholder="FL8K2" maxlength="6" @keyup.enter="goJoin" />
-        </div>
-        <button class="btn primary" style="width: 100%" @click="goJoin">Войти →</button>
+    <div class="join-card">
+      <div class="join-title">{{ t('landing.joinTitle') }}</div>
+      <div class="join-sub">{{ t('landing.joinSub') }}</div>
+      <div class="join-row">
+        <input
+          class="input code"
+          v-model="joinCode"
+          :placeholder="t('landing.joinPlaceholder')"
+          maxlength="6"
+          @keyup.enter="goJoin"
+        />
+        <button class="btn primary" @click="goJoin">{{ t('landing.joinCta') }}</button>
       </div>
     </div>
+
+    <NuxtLink to="/host" class="create-link">
+      <span class="create-title">{{ t('landing.createTitle') }}</span>
+      <span class="create-sub">{{ t('landing.createSub') }}</span>
+      <span class="create-cta">{{ t('landing.createCta') }}</span>
+    </NuxtLink>
   </div>
 </template>
 
 <style scoped>
-.landing { max-width: 720px; }
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 16px;
-}
-.option-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.landing { max-width: 560px; }
+
+.join-card {
   background: var(--bg-elev);
   border: 1px solid var(--stroke);
-  border-radius: 18px;
-  padding: 22px;
+  border-radius: 22px;
+  padding: 30px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 30px 60px -30px #000000a0;
+}
+.join-title { font-family: var(--font-display); font-weight: 800; font-size: 21px; }
+.join-sub { font-family: var(--font-mono); font-size: 12.5px; color: var(--ink-faint); margin-bottom: 14px; }
+.join-row { display: flex; gap: 10px; }
+.join-row .input.code { flex: 1; }
+.join-row .btn { flex: 0 0 auto; padding-left: 22px; padding-right: 22px; }
+
+.create-link {
+  margin-top: 28px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 18px;
+  border-top: 1px solid var(--stroke);
   text-decoration: none;
   color: inherit;
 }
-.opt-title { font-family: var(--font-display); font-weight: 800; font-size: 18px; }
-.opt-sub { font-family: var(--font-mono); font-size: 12px; color: var(--ink-faint); line-height: 1.5; margin-bottom: 4px; }
-.opt-cta { margin-top: auto; font-family: var(--font-mono); font-size: 13px; color: var(--like); font-weight: 700; }
+.create-title { font-weight: 600; font-size: 13.5px; }
+.create-sub { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-faint); flex: 1; }
+.create-cta { font-family: var(--font-mono); font-size: 12px; color: var(--like); font-weight: 700; white-space: nowrap; }
+
+@media (max-width: 480px) {
+  .join-row { flex-direction: column; }
+}
 </style>

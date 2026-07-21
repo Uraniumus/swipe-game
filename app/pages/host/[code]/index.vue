@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const route = useRoute()
 const code = (route.params.code as string).toUpperCase()
+const { t } = useT()
 
 const { room, reactions, connect } = useRoomSocket()
 onMounted(() => connect(code, 'host'))
@@ -8,6 +9,20 @@ onMounted(() => connect(code, 'host'))
 const starting = ref(false)
 const advancing = ref(false)
 const playLink = computed(() => `${useRequestURL().origin}/play/${code}`)
+const settingsHref = computed(() => `/host/${code}/setup`)
+
+const { copy } = useClipboard()
+const linkCopied = ref(false)
+let linkCopiedTimeout: ReturnType<typeof setTimeout> | undefined
+async function copyPlayLink() {
+  const ok = await copy(playLink.value)
+  if (!ok) return
+  linkCopied.value = true
+  clearTimeout(linkCopiedTimeout)
+  linkCopiedTimeout = setTimeout(() => {
+    linkCopied.value = false
+  }, 2000)
+}
 
 async function startGame() {
   starting.value = true
@@ -30,37 +45,43 @@ async function nextRound() {
 
 <template>
   <div class="page-shell">
-    <div v-if="!room" class="loading">Загружаю комнату…</div>
+    <div v-if="!room" class="loading">{{ t('common.loading') }}</div>
 
     <div v-else-if="room.status === 'lobby'" class="lobby-wrap">
-      <header class="page">
-        <div class="eyebrow">свайп-вечеринка · ведущая</div>
-        <h1>Лобби</h1>
-        <p class="page-sub">Покажи код или ссылку друзьям, чтобы они подключились с телефонов.</p>
-      </header>
+      <div class="page-head-row">
+        <header class="page">
+          <div class="eyebrow">{{ t('lobby.eyebrow') }}</div>
+          <h1>{{ t('lobby.title') }}</h1>
+          <p class="page-sub">{{ t('lobby.subtitle') }}</p>
+        </header>
+        <a :href="settingsHref" target="_blank" rel="noopener" class="settings-link">{{ t('lobby.settingsLink') }}</a>
+      </div>
       <div class="lobby">
         <div class="lobby-code">
-          <div class="lbl">Код комнаты</div>
+          <div class="lbl">{{ t('lobby.codeLabel') }}</div>
           <div class="code">{{ code }}</div>
-          <div class="link">{{ playLink }}</div>
+          <button type="button" class="link" @click="copyPlayLink">{{ playLink }}</button>
+          <div class="copy-note" :class="{ show: linkCopied }">{{ t('lobby.linkCopied') }}</div>
         </div>
+        <QrCode :value="playLink" :size="112" />
         <div class="lobby-players">
-          <div class="cnt">Подключились: {{ room.players.length }}</div>
+          <div class="cnt">{{ t('lobby.joined', { count: room.players.length }) }}</div>
           <div class="chip-list">
             <div v-for="p in room.players" :key="p.id" class="chip"><span class="av"></span>{{ p.name }}</div>
-            <div v-if="!room.players.length" class="hint">пока никто не зашёл</div>
+            <div v-if="!room.players.length" class="hint">{{ t('lobby.noPlayersYet') }}</div>
           </div>
         </div>
       </div>
       <button class="btn primary" :disabled="!room.players.length || starting" @click="startGame">
-        {{ starting ? 'Запускаю…' : 'Начать игру' }}
+        {{ starting ? t('lobby.starting') : t('lobby.startGame') }}
       </button>
     </div>
 
     <div v-else-if="room.status === 'playing' && room.currentRound" class="tv-wrap">
       <div class="tv-topbar">
-        <div class="tv-round">КОМНАТА · <b>{{ code }}</b></div>
-        <div class="tv-counter">{{ room.votedCount }} / {{ room.totalPlayers }} проголосовали</div>
+        <div class="tv-round">{{ t('tv.room') }} · <b>{{ code }}</b></div>
+        <div class="tv-counter">{{ t('tv.voted', { voted: room.votedCount, total: room.totalPlayers }) }}</div>
+        <a :href="settingsHref" target="_blank" rel="noopener" class="settings-link tv-settings">{{ t('lobby.settingsLink') }}</a>
       </div>
       <div class="tv-progress">
         <i
@@ -80,18 +101,21 @@ async function nextRound() {
         </template>
       </PersonCard>
       <div class="tv-foot">
-        <span class="rnd">Карточка {{ room.currentRound.index + 1 }} из {{ room.totalRounds }}</span>
+        <span class="rnd">{{ t('tv.cardProgress', { current: room.currentRound.index + 1, total: room.totalRounds }) }}</span>
         <button class="btn primary" :disabled="advancing" @click="nextRound">
-          {{ room.currentRound.index + 1 >= room.totalRounds ? 'Показать итоги' : 'Дальше →' }}
+          {{ room.currentRound.index + 1 >= room.totalRounds ? t('tv.showResults') : t('tv.nextButton') }}
         </button>
       </div>
     </div>
 
     <div v-else-if="room.status === 'finished'" class="results-wrap">
-      <header class="page">
-        <div class="eyebrow">свайп-вечеринка · ведущая</div>
-        <h1>Итоги вечера</h1>
-      </header>
+      <div class="page-head-row">
+        <header class="page">
+          <div class="eyebrow">{{ t('lobby.eyebrow') }}</div>
+          <h1>{{ t('player.resultsTitle') }}</h1>
+        </header>
+        <a :href="settingsHref" target="_blank" rel="noopener" class="settings-link">{{ t('lobby.settingsLink') }}</a>
+      </div>
       <ResultsBoard :entries="room.leaderboard ?? []" />
     </div>
   </div>
@@ -99,6 +123,21 @@ async function nextRound() {
 
 <style scoped>
 .lobby-wrap, .tv-wrap, .results-wrap { display: flex; flex-direction: column; gap: 22px; }
+
+.page-head-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.settings-link {
+  flex: 0 0 auto;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-dim);
+  background: var(--bg-elev);
+  border: 1px solid var(--stroke);
+  padding: 8px 14px;
+  border-radius: 100px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.tv-settings { padding: 7px 13px; }
 
 .lobby {
   background: var(--bg-elev);
@@ -124,12 +163,39 @@ async function nextRound() {
   background-clip: text;
   color: transparent;
 }
-.lobby-code .link { font-family: var(--font-mono); font-size: 12.5px; color: var(--ink-faint); word-break: break-all; }
+.lobby-code .link {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--ink-faint);
+  word-break: break-all;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  transition: color .15s ease, text-decoration-color .15s ease;
+}
+.lobby-code .link:hover,
+.lobby-code .link:focus-visible {
+  color: var(--ink-dim);
+  text-decoration-color: var(--ink-faint);
+}
+.copy-note {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--like);
+  margin-top: 6px;
+  min-height: 14px;
+  opacity: 0;
+  transition: opacity .2s ease;
+}
+.copy-note.show { opacity: 1; }
 .lobby-players { flex: 1; min-width: 220px; }
 .lobby-players .cnt { font-family: var(--font-mono); font-size: 12px; color: var(--ink-faint); margin-bottom: 10px; }
 .hint { font-family: var(--font-mono); font-size: 12px; color: var(--ink-faint); }
 
-.tv-topbar { display: flex; justify-content: space-between; }
+.tv-topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tv-round, .tv-counter {
   font-family: var(--font-mono);
   font-size: 12px;

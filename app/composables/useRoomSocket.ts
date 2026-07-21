@@ -59,7 +59,11 @@ export function useRoomSocket() {
     send({ type: 'swipe', personId, direction })
   }
 
+  function rename(name: string) {
+    send({ type: 'rename', name })
+  }
+
   onBeforeUnmount(() => socket?.close())
 
-  return { room, playerId, reactions, connected, errorMessage, connect, swipe }
+  return { room, playerId, reactions, connected, errorMessage, connect, swipe, rename }
 }

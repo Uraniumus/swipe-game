@@ -2,13 +2,14 @@
 import type { LeaderboardEntryDTO } from '#shared/types'
 
 defineProps<{ entries: LeaderboardEntryDTO[] }>()
+const { t } = useT()
 </script>
 
 <template>
   <div class="board">
     <div class="board-head">
-      <h2>Итоги вечера</h2>
-      <span>{{ entries.length }} {{ entries.length === 1 ? 'человек' : 'человек' }}</span>
+      <h2>{{ t('results.title') }}</h2>
+      <span>{{ t('results.entriesCount', { count: entries.length }) }}</span>
     </div>
 
     <div
@@ -21,8 +22,8 @@ defineProps<{ entries: LeaderboardEntryDTO[] }>()
       <div class="avatar"><img v-if="e.photoUrl" :src="e.photoUrl" :alt="e.name" /></div>
       <div class="who">
         <div class="name">{{ e.name }}</div>
-        <div class="tag" v-if="i === 0">самый залайканный</div>
-        <div class="tag" v-else-if="i === entries.length - 1 && entries.length > 1">самая захейченная</div>
+        <div class="tag" v-if="i === 0">{{ t('results.mostLiked') }}</div>
+        <div class="tag" v-else-if="i === entries.length - 1 && entries.length > 1">{{ t('results.mostHated') }}</div>
       </div>
       <div class="tally">
         <div class="n like">❤ {{ e.likes }}</div>
@@ -30,7 +31,7 @@ defineProps<{ entries: LeaderboardEntryDTO[] }>()
       </div>
     </div>
 
-    <p v-if="!entries.length" class="empty">Пока нет данных</p>
+    <p v-if="!entries.length" class="empty">{{ t('results.empty') }}</p>
   </div>
 </template>
 

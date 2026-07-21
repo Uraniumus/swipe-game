@@ -43,13 +43,16 @@ const activePhoto = computed(() => props.photos[activeIndex.value])
     <div class="pc-info">
       <div>
         <div class="pc-name">{{ person.name }}<span v-if="person.age" class="pc-age">{{ person.age }}</span></div>
-        <div v-if="person.location" class="pc-loc">{{ person.location }}</div>
+        <div v-if="person.location || person.education" class="pc-loc">
+          {{ [person.location, person.education].filter(Boolean).join(' · ') }}
+        </div>
       </div>
       <p v-if="person.description" class="pc-desc">{{ person.description }}</p>
-      <div v-if="person.lookingFor || person.funFact || person.joke" class="pc-extra">
-        <div v-if="person.lookingFor" class="pc-block"><div class="pc-label">Ищу</div><div class="pc-text">{{ person.lookingFor }}</div></div>
-        <div v-if="person.funFact" class="pc-block"><div class="pc-label">Факт обо мне</div><div class="pc-text">{{ person.funFact }}</div></div>
-        <div v-if="person.joke" class="pc-block"><div class="pc-label">Анекдот</div><div class="pc-text">{{ person.joke }}</div></div>
+      <div v-if="person.customFields.length" class="pc-extra">
+        <div v-for="f in person.customFields" :key="f.id" class="pc-block">
+          <div class="pc-label">{{ f.label }}</div>
+          <div class="pc-text">{{ f.value }}</div>
+        </div>
       </div>
     </div>
   </div>
