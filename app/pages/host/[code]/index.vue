@@ -3,11 +3,12 @@ const route = useRoute()
 const code = (route.params.code as string).toUpperCase()
 const { t } = useT()
 
-const { room, reactions, connect } = useRoomSocket()
+const { room, reactions, reconnecting, connect } = useRoomSocket()
 onMounted(() => connect(code, 'host'))
 
 const starting = ref(false)
 const advancing = ref(false)
+const restarting = ref(false)
 const playLink = computed(() => `${useRequestURL().origin}/play/${code}`)
 const settingsHref = computed(() => `/host/${code}/setup`)
 
@@ -41,10 +42,24 @@ async function nextRound() {
     advancing.value = false
   }
 }
+
+async function restartGame() {
+  if (!confirm(t('common.confirmRestart'))) return
+  restarting.value = true
+  try {
+    await $fetch(`/api/rooms/${code}/restart`, { method: 'POST' })
+  } finally {
+    restarting.value = false
+  }
+}
 </script>
 
 <template>
   <div class="page-shell">
+    <div v-if="reconnecting" class="reconnect-banner">
+      <span class="reconnect-dot"></span>{{ t('common.reconnecting') }}
+    </div>
+
     <div v-if="!room" class="loading">{{ t('common.loading') }}</div>
 
     <div v-else-if="room.status === 'lobby'" class="lobby-wrap">
@@ -117,12 +132,42 @@ async function nextRound() {
         <a :href="settingsHref" target="_blank" rel="noopener" class="settings-link">{{ t('lobby.settingsLink') }}</a>
       </div>
       <ResultsBoard :entries="room.leaderboard ?? []" />
+      <button class="btn primary restart-btn" :disabled="restarting" @click="restartGame">
+        {{ restarting ? t('common.restarting') : t('common.restartGame') }}
+      </button>
     </div>
   </div>
 </template>
 
 <style scoped>
 .lobby-wrap, .tv-wrap, .results-wrap { display: flex; flex-direction: column; gap: 22px; }
+
+.reconnect-banner {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--gold);
+  background: #1a1528;
+  border: 1px solid #ffcf5c33;
+  padding: 8px 14px;
+  border-radius: 100px;
+  box-shadow: 0 10px 24px -12px #00000090;
+}
+.reconnect-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--gold);
+  animation: reconnect-pulse 1.2s ease-in-out infinite;
+}
+@keyframes reconnect-pulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .reconnect-dot { animation: none; } }
 
 .page-head-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .settings-link {
@@ -138,6 +183,8 @@ async function nextRound() {
   white-space: nowrap;
 }
 .tv-settings { padding: 7px 13px; }
+
+.restart-btn { align-self: center; }
 
 .lobby {
   background: var(--bg-elev);

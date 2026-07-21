@@ -24,6 +24,17 @@ const customFields = ref(
   (props.person?.customFields ?? []).map((f) => ({ key: nextFieldId(), label: f.label, value: f.value })),
 )
 
+// Snapshot of what the form looked like on open, so we can warn before
+// throwing away anything the host typed but never saved.
+const initialSnapshot = {
+  name: name.value,
+  age: age.value,
+  location: location.value,
+  education: education.value,
+  description: description.value,
+  customFields: JSON.stringify(customFields.value.map((f) => ({ label: f.label, value: f.value }))),
+}
+
 function addCustomField() {
   customFields.value.push({ key: nextFieldId(), label: '', value: '' })
 }
@@ -60,6 +71,22 @@ async function deletePhoto(photoId: string) {
 
 function removeNewPhoto(index: number) {
   newPhotos.value = newPhotos.value.filter((_, i) => i !== index)
+}
+
+const isDirty = computed(() => {
+  if (newPhotos.value.length > 0 || cropQueue.value.length > 0) return true
+  if (name.value !== initialSnapshot.name) return true
+  if (age.value !== initialSnapshot.age) return true
+  if (location.value !== initialSnapshot.location) return true
+  if (education.value !== initialSnapshot.education) return true
+  if (description.value !== initialSnapshot.description) return true
+  const currentFields = JSON.stringify(customFields.value.map((f) => ({ label: f.label, value: f.value })))
+  return currentFields !== initialSnapshot.customFields
+})
+
+function requestClose() {
+  if (isDirty.value && !confirm(t('editor.confirmDiscard'))) return
+  emit('close')
 }
 
 async function deletePerson() {
@@ -134,11 +161,11 @@ async function save() {
 </script>
 
 <template>
-  <div class="modal-backdrop" @click.self="emit('close')">
+  <div class="modal-backdrop" @click.self="requestClose">
     <div class="modal">
       <div class="modal-head">
         <h3>{{ person ? t('editor.titleEdit', { name: person.name }) : t('editor.titleNew') }}</h3>
-        <button class="modal-close" @click="emit('close')">✕</button>
+        <button class="modal-close" @click="requestClose">✕</button>
       </div>
       <div class="modal-body">
         <div class="thumb-row">
@@ -182,7 +209,7 @@ async function save() {
           {{ deleting ? t('editor.deletingPerson') : t('editor.deletePerson') }}
         </button>
         <div class="modal-foot-right">
-          <button class="btn subtle" @click="emit('close')">{{ t('common.cancel') }}</button>
+          <button class="btn subtle" @click="requestClose">{{ t('common.cancel') }}</button>
           <button class="btn primary" :disabled="saving" @click="save">{{ saving ? t('common.saving') : t('common.save') }}</button>
         </div>
       </div>

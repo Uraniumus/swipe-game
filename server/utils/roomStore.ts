@@ -242,6 +242,19 @@ export function startRoom(code: string) {
   room.status = order.length > 0 ? 'playing' : 'finished'
 }
 
+// Sends everyone back to the lobby under the same room code — people, photos
+// and connected players are untouched, only the round/vote state resets so
+// the host can start a fresh game (via startRoom) whenever they're ready.
+export function restartRoom(code: string) {
+  const room = getRoom(code)
+  if (!room) return
+  room.status = 'lobby'
+  room.roundOrder = []
+  room.currentIndex = 0
+  room.roundStartedAt = 0
+  room.votes = []
+}
+
 export function nextPhoto(code: string) {
   const room = getRoom(code)
   if (!room) return

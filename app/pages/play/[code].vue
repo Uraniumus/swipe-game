@@ -6,7 +6,7 @@ const { t } = useT()
 const name = ref('')
 const started = ref(false)
 
-const { room, playerId, connect, swipe, rename } = useRoomSocket()
+const { room, playerId, reconnecting, connect, swipe, rename } = useRoomSocket()
 
 const myVotes = ref<Record<string, 'like' | 'dislike'>>({})
 
@@ -112,6 +112,10 @@ watch(
 
 <template>
   <div class="page-shell narrow">
+    <div v-if="reconnecting" class="reconnect-banner">
+      <span class="reconnect-dot"></span>{{ t('common.reconnecting') }}
+    </div>
+
     <div v-if="!started" class="join-screen">
       <div class="brand-mark">💘<br>{{ t('player.brand') }}<small>{{ t('player.brandSub') }}</small></div>
       <div class="field"><label>{{ t('player.roomCode') }}</label><div class="input code">{{ code }}</div></div>
@@ -194,6 +198,33 @@ watch(
 
 <style scoped>
 .narrow { max-width: 460px; }
+
+.reconnect-banner {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--gold);
+  background: #1a1528;
+  border: 1px solid #ffcf5c33;
+  padding: 8px 14px;
+  border-radius: 100px;
+  box-shadow: 0 10px 24px -12px #00000090;
+}
+.reconnect-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--gold);
+  animation: reconnect-pulse 1.2s ease-in-out infinite;
+}
+@keyframes reconnect-pulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .reconnect-dot { animation: none; } }
 
 .join-screen, .wait-screen {
   display: flex;

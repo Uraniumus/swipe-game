@@ -10,6 +10,10 @@ export const ru: Dictionary = {
     back: 'Назад',
     settings: 'Настройки',
     loading: 'Загружаю…',
+    reconnecting: 'Переподключаюсь…',
+    restartGame: 'Перезапустить игру',
+    restarting: 'Перезапускаю…',
+    confirmRestart: 'Перезапустить игру? Все вернутся в лобби, текущие голоса обнулятся. Люди и фото останутся.',
   },
 
   landing: {
@@ -38,6 +42,11 @@ export const ru: Dictionary = {
     noPeopleHint: 'Добавь хотя бы одного человека, чтобы перейти дальше.',
     liveEditNote: 'Редактирование запущенной игры — изменения применяются сразу.',
     backToRoom: '← Назад в комнату',
+    exportGame: 'Экспортировать игру',
+    importGame: 'Импортировать игру',
+    importing: 'Импортирую…',
+    importSuccess: 'Импортировано человек: {count}',
+    importError: 'Не получилось импортировать — точно это файл экспорта Swipe Party?',
   },
 
   editor: {
@@ -58,6 +67,7 @@ export const ru: Dictionary = {
     deletePerson: 'Удалить человека',
     deletingPerson: 'Удаляю…',
     confirmDeletePerson: 'Удалить {name} и все его фото?',
+    confirmDiscard: 'Закрыть без сохранения? Всё, что ты ввёл, пропадёт.',
     errors: {
       nameRequired: 'Укажи имя',
       save: 'Не получилось сохранить',

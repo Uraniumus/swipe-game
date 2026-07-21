@@ -48,6 +48,45 @@ const isLive = computed(() => room.value && room.value.status !== 'lobby')
 async function proceed() {
   await navigateTo(`/host/${code}`)
 }
+
+const restarting = ref(false)
+async function restartGame() {
+  if (!confirm(t('common.confirmRestart'))) return
+  restarting.value = true
+  try {
+    await $fetch(`/api/rooms/${code}/restart`, { method: 'POST' })
+    await refresh()
+  } finally {
+    restarting.value = false
+  }
+}
+
+const exportHref = computed(() => `/api/rooms/${code}/export`)
+
+const importing = ref(false)
+const importMessage = ref('')
+async function onImportFileSelected(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+
+  importing.value = true
+  importMessage.value = ''
+  try {
+    const form = new FormData()
+    form.append('file', file)
+    const res = await $fetch<{ imported: number }>(`/api/rooms/${code}/import`, { method: 'POST', body: form })
+    importMessage.value = t('setup.importSuccess', { count: res.imported })
+    await refresh()
+  } catch {
+    // The API's error text is only ever in Russian, so keep it out of an
+    // English UI and show a generic localized message instead.
+    importMessage.value = t('setup.importError')
+  } finally {
+    importing.value = false
+  }
+}
 </script>
 
 <template>
@@ -65,9 +104,30 @@ async function proceed() {
       <div class="browser-bar">
         <div class="dot"></div><div class="dot"></div><div class="dot"></div>
         <div class="url">party.app/host/{{ code }}/setup</div>
+        <div class="bar-actions">
+          <a :href="exportHref" class="btn ghost bar-btn" download>{{ t('setup.exportGame') }}</a>
+          <label class="btn ghost bar-btn import-label" :class="{ disabled: importing }">
+            {{ importing ? t('setup.importing') : t('setup.importGame') }}
+            <input
+              type="file"
+              accept=".zip,application/zip"
+              class="hidden-input"
+              :disabled="importing"
+              @change="onImportFileSelected"
+            />
+          </label>
+        </div>
       </div>
       <div class="browser-body">
-        <p v-if="isLive" class="live-note">{{ t('setup.liveEditNote') }}</p>
+        <p v-if="importMessage" class="import-msg">{{ importMessage }}</p>
+
+        <div v-if="isLive" class="live-note-row">
+          <p class="live-note">{{ t('setup.liveEditNote') }}</p>
+          <button type="button" class="btn subtle live-restart-btn" :disabled="restarting" @click="restartGame">
+            {{ restarting ? t('common.restarting') : t('common.restartGame') }}
+          </button>
+        </div>
+
         <div class="setup-head">
           <div>
             <h2>{{ t('setup.peopleHeading') }}</h2>
@@ -123,6 +183,7 @@ async function proceed() {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
   padding: 13px 16px;
   border-bottom: 1px solid var(--stroke);
   background: #1a1528;
@@ -138,9 +199,43 @@ async function proceed() {
   padding: 5px 12px;
   border-radius: 100px;
 }
+.bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.bar-btn {
+  font-size: 11px;
+  padding: 6px 12px;
+}
 .browser-body { padding: 26px 28px 30px; }
 
+.import-label { cursor: pointer; position: relative; }
+.import-label.disabled { opacity: .6; cursor: not-allowed; }
+.import-label .hidden-input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.import-msg {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--ink-dim);
+  margin: 0 0 18px;
+}
+
+.live-note-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 18px;
+}
 .live-note {
+  flex: 1 1 auto;
+  min-width: 0;
   font-family: var(--font-mono);
   font-size: 11.5px;
   color: var(--gold);
@@ -148,7 +243,14 @@ async function proceed() {
   border: 1px solid #ffcf5c33;
   padding: 8px 12px;
   border-radius: 10px;
-  margin: 0 0 18px;
+  margin: 0;
+}
+.live-restart-btn {
+  flex: 0 0 auto;
+  color: var(--gold);
+  border-color: #ffcf5c55;
+  font-size: 11.5px;
+  padding: 8px 12px;
 }
 
 .setup-head {

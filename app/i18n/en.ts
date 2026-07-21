@@ -8,6 +8,10 @@ export const en = {
     back: 'Back',
     settings: 'Settings',
     loading: 'Loading…',
+    reconnecting: 'Reconnecting…',
+    restartGame: 'Restart game',
+    restarting: 'Restarting…',
+    confirmRestart: 'Restart the game? Everyone goes back to the lobby and current votes are cleared. People and photos stay.',
   },
 
   landing: {
@@ -36,6 +40,11 @@ export const en = {
     noPeopleHint: 'Add at least one person to continue.',
     liveEditNote: 'Editing a live game — changes apply immediately.',
     backToRoom: '← Back to room',
+    exportGame: 'Export game',
+    importGame: 'Import game',
+    importing: 'Importing…',
+    importSuccess: 'Imported {count} people',
+    importError: "Couldn't import — is this a Swipe Party export file?",
   },
 
   editor: {
@@ -56,6 +65,7 @@ export const en = {
     deletePerson: 'Delete person',
     deletingPerson: 'Deleting…',
     confirmDeletePerson: 'Delete {name} and all their photos?',
+    confirmDiscard: 'Discard this? Everything you entered will be lost.',
     errors: {
       nameRequired: 'Name is required',
       save: "Couldn't save",
