@@ -1,6 +1,8 @@
 # Swipe Party 💘
 
-A real-time party game for a group hanging out in the same room. The host loads up photos of people (classmates, coworkers, whoever), runs the game on a shared screen, and friends join from their own phones with a room code to swipe each card left or right — Tinder-style. At the end, a leaderboard shows who got the most likes and who got the most dislikes.
+A real-time party game for a group of book lovers hanging out in the same room. The host loads up photos and profiles of book characters — protagonists, villains, whoever's fun to argue about — runs the game on a shared screen, and friends join from their own phones with a room code to swipe each character left or right — Tinder-style. At the end, a leaderboard shows which character the group loved most, and which one they couldn't stand.
+
+Nothing here is book-specific, though — swap the cards for movie posters or takeout options and it works just as well for deciding what to watch or where to eat as a group.
 
 ## Features
 
@@ -8,11 +10,11 @@ A real-time party game for a group hanging out in the same room. The host loads 
 - **Host-controlled flow** — a "lobby" screen with the room code/QR/link, a shared "TV" screen during play, and a results screen at the end, all driven from one page (`/host/[code]`).
 - **Real drag-to-swipe** — on a player's phone, dragging the card right/left reveals a heart/cross overlay that fades in with the drag distance; releasing past the threshold casts the vote with a fling-out animation. Buttons work too.
 - **Live reactions** — every swipe pops a floating ❤️/💔 bubble on the shared screen in real time.
-- **Rich profiles** — name, age, location, education and a free-text description, plus any number of host-defined custom fields (e.g. "Looking for", "Fun fact") — add as many as you want, they only show up if filled in.
-- **Multi-photo slideshow** — a person can have several photos. Instead of separate cards, they get a single round where the photo auto-cycles every 5 seconds, synced across the host screen and every phone.
+- **Rich profiles** — name, age, "location" (which book/series they're from), education and a free-text description, plus any number of host-defined custom fields (e.g. "First appears in", "Signature quote") — add as many as you want, they only show up if filled in.
+- **Multi-photo slideshow** — a character can have several photos (different covers, different adaptations). Instead of separate cards, they get a single round where the photo auto-cycles every 5 seconds, synced across the host screen and every phone.
 - **Photo cropping** — photos are cropped to a 3:4 portrait frame right when they're uploaded, so nothing gets stretched or cut off oddly later.
-- **Live editing, mid-game** — open "Settings" in a new tab (from the lobby or the game screen) to add, edit, or delete people and photos while the game is already running. New people are queued into the current round order immediately; deleting whoever's currently on screen gracefully skips to the next one.
-- **Results by person, not by photo** — likes/dislikes are aggregated per person, so someone with 3 photos still gets one leaderboard entry.
+- **Live editing, mid-game** — open "Settings" in a new tab (from the lobby or the game screen) to add, edit, or delete characters and photos while the game is already running. New characters are queued into the current round order immediately; deleting whoever's currently on screen gracefully skips to the next one.
+- **Results by character, not by photo** — likes/dislikes are aggregated per character, so someone with 3 photos still gets one leaderboard entry.
 - **Multi-language UI** — English by default, Russian included, with a language switcher in the corner. All UI copy lives in one dictionary (`app/i18n/`), so adding another language is just adding another file.
 
 ## Tech stack
@@ -43,12 +45,12 @@ node .output/server/index.mjs
 ## How to play
 
 1. From the landing page, click **Create a game** (or go to `/host`).
-2. Add each person: name and photo are enough, everything else (age, location, education, description, custom fields) is optional. A person can have multiple photos.
-3. Once you have at least one person, move on to the **lobby** — it shows the room code, a shareable link, and a QR code.
+2. Add each character: name and photo are enough, everything else (age, location, education, description, custom fields like "First appears in" or "Fatal flaw") is optional. A character can have multiple photos.
+3. Once you have at least one character, move on to the **lobby** — it shows the room code, a shareable link, and a QR code.
 4. Friends open the link (or scan the QR / enter the code at `/`) and join with their name from their own phone.
-5. Hit **Start game**. The current person's photo shows on the shared screen; players swipe on their phones and reactions pop up live.
-6. Use **Next** to move through rounds. After the last one, everyone sees the **results** — most liked and most hated.
-7. Need to fix a typo or add a latecomer mid-game? Open **Settings** (in the lobby or on the game screen) — it opens in a new tab and lets you manage people without interrupting the game in the other tab.
+5. Hit **Start game**. The current character's photo shows on the shared screen; players swipe on their phones and reactions pop up live.
+6. Use **Next** to move through rounds. After the last one, everyone sees the **results** — most loved and most hated.
+7. Need to fix a typo or add a character you forgot mid-game? Open **Settings** (in the lobby or on the game screen) — it opens in a new tab and lets you manage the roster without interrupting the game in the other tab.
 
 ## Project structure
 
@@ -59,8 +61,8 @@ app/
     host/
       index.vue             creates a room, redirects to its setup page
       [code]/
-        setup.vue            add/edit/delete people & photos (also used for live mid-game editing)
-      [code].vue              lobby → shared "TV" screen → results, driven by room status
+        index.vue             lobby → shared "TV" screen → results, driven by room status
+        setup.vue             add/edit/delete people & photos (also used for live mid-game editing)
     play/[code].vue          player: join → waiting room → swipe → results
   components/                PersonCard (with the photo slideshow), PersonEditorModal,
                               ReactionBubbles, ResultsBoard, PhotoCropper, QrCode, LocaleSwitch
@@ -80,3 +82,7 @@ shared/types.ts                types shared between client and server
 
 - Room state is entirely in-memory — restarting the server clears every active room.
 - Uploaded photos are stored outside the project directory (the OS temp dir) so they don't get picked up by the dev server's file watcher; they're deleted automatically when a photo or person is removed.
+
+## Feedback
+
+This is a personal project I'm sharing for fun — I'd genuinely love to hear suggestions, or if you run into a bug. Feel free to open an issue (or a PR) on GitHub!
