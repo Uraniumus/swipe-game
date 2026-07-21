@@ -68,10 +68,15 @@ h1 {
   letter-spacing: -0.02em;
   line-height: 1.05;
   margin: 0 0 12px;
+  text-wrap: balance;
   background: linear-gradient(100deg, #ffffff 30%, #d9c6ff 75%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+h2, h3 {
+  text-wrap: balance;
 }
 
 .page-sub {
